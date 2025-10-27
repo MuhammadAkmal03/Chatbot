@@ -1,11 +1,15 @@
+# requirements.txt
+
 # Web Framework
 fastapi
 uvicorn[standard]
 
-# LangChain Core & Integrations
-langchain
-langchain-google-genai
-langchain_community
+# LangChain - Pinned versions for stability
+langchain==0.2.1
+langchain-core==0.2.3
+langchain-google-genai==1.0.4
+langchain_community==0.2.1
+langchain-text-splitters==0.2.0
 
 # Vector Store & Embeddings
 faiss-cpu
