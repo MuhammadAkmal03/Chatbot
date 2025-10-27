@@ -8,4 +8,3 @@ __pycache__/
 
 # Vectorstore data
 vectorstore/
-data/

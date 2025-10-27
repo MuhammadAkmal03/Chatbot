@@ -1,0 +1,89 @@
+# .github/workflows/cicd.yaml
+
+name: CI/CD Pipeline for ScholarAI Chatbot
+
+# Trigger the workflow on pushes to the main branch
+on:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  #########################################
+  #      BUILD AND PUSH TO ECR JOB      #
+  #########################################
+  build-and-push:
+    name: Build and Push to ECR
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_DEFAULT_REGION }}
+
+      - name: Log in to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v1
+
+      - name: Build, tag, and push image to Amazon ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPO }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          # Build the docker image
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+          # Tag the image as 'latest'
+          docker tag $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:latest
+          # Push both tags to ECR
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+
+  #########################################
+  #      DEPLOY TO EC2 INSTANCE JOB     #
+  #########################################
+  deploy:
+    name: Deploy to EC2 Instance
+    runs-on: ubuntu-latest
+    needs: build-and-push # This job will only run if the build-and-push job succeeds
+
+    steps:
+      - name: Connect to EC2 and Deploy
+        uses: appleboy/ssh-action@v1.0.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USERNAME }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          port: 22
+          script: |
+            # This script runs on your EC2 instance
+            set -e # Exit immediately if a command exits with a non-zero status.
+
+            # Define variables for clarity
+            AWS_REGION="${{ secrets.AWS_DEFAULT_REGION }}"
+            ECR_REGISTRY_URL="${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+            ECR_REPO="${{ secrets.ECR_REPO }}"
+            CONTAINER_NAME="scholar-ai-container"
+
+            echo "--- Logging into ECR ---"
+            aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REGISTRY_URL
+
+            echo "--- Pulling latest image from ECR ---"
+            docker pull $ECR_REGISTRY_URL/$ECR_REPO:latest
+
+            echo "--- Stopping and removing existing container (if any) ---"
+            docker stop $CONTAINER_NAME || true
+            docker rm $CONTAINER_NAME || true
+
+            echo "--- Running new container ---"
+            docker run -d --name $CONTAINER_NAME \
+              -p 80:8080 \
+              -e GOOGLE_API_KEY='${{ secrets.GOOGLE_API_KEY }}' \
+              $ECR_REGISTRY_URL/$ECR_REPO:latest
+            
+            echo "--- Deployment successful! ---"
