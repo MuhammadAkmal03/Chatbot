@@ -1,0 +1,16 @@
+# Web Framework
+fastapi
+uvicorn[standard]
+
+# LangChain Core & Integrations
+langchain
+langchain-google-genai
+langchain_community
+
+# Vector Store & Embeddings
+faiss-cpu
+sentence-transformers
+
+# Document Loading & Environment Variables
+pypdf
+python-dotenv
