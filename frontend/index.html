@@ -466,9 +466,11 @@
         // Show the typing indicator
         showTyping();
 
+        const BACKEND_URL = "http://3.25.127.192";
+
         try {
             // --- THIS IS THE API CALL ---
-            const response = await fetch('/chat', {
+            const response = await fetch(BACKEND_URL + '/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({

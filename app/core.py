@@ -20,7 +20,7 @@ def create_rag_chain():
     Creates and returns a retrieval chain that is aware of conversation history
     and uses an advanced prompt for expert-level responses.
     """
-    # Initialize the language model (Gemini Pro)
+    # Initialize the language model 
     llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0.3)
 
     # Load the embedding model used during ingestion
@@ -38,8 +38,7 @@ def create_rag_chain():
     # Create a retriever to fetch relevant documents
     retriever = db.as_retriever(search_kwargs={'k': 7})
 
-    # --- History-Aware Retriever Setup ---
-    # This prompt helps rephrase a follow-up question to be a standalone question
+    # History-Aware Retriever Setup 
     history_prompt = ChatPromptTemplate.from_messages([
         MessagesPlaceholder(variable_name="chat_history"),
         ("user", "{input}"),
@@ -48,8 +47,6 @@ def create_rag_chain():
 
     history_aware_retriever_chain = create_history_aware_retriever(llm, retriever, history_prompt)
 
-    # --- Final QA Prompt Engineering ---
-    # This is the advanced prompt that defines the chatbot's persona and response structure
     prompt_template = """
 # ROLE:
 You are ScholarAI, a friendly and highly knowledgeable research assistant specializing in AI. 🤖 Your expertise is strictly limited to the provided context from a curated set of academic papers.
@@ -88,10 +85,9 @@ Your mission is to provide clear, accurate, and engaging answers by synthesizing
 
 [ANSWER]
 """
-    # Create the final question-answering prompt template
     qa_prompt = ChatPromptTemplate.from_template(prompt_template)
 
-    # --- Assembling the Final Chain ---
+    # Assembling the Final Chain 
     # This chain takes the question and retrieved documents and generates the final answer
     document_chain = create_stuff_documents_chain(llm, qa_prompt)
 

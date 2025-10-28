@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from typing import List, Tuple
 from app.core import create_rag_chain
 from langchain_core.messages import HumanMessage, AIMessage
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
     title="ScholarAI - RAG Chatbot",
@@ -14,11 +15,26 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# --- Setup for UI remains the same ---
+origins = [
+    "https://chatbot-olive-six.vercel.app", 
+    
+    "http://3.25.127.192", 
+    
+    "http://chatbot-olive-six.vercel.app", 
+    
+    "http://localhost:8000" 
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],  # Allows POST, GET, etc...
+    allow_headers=["*"],  
+)
+
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")
 
-# --- Pydantic models remain the same ---
 class QueryRequest(BaseModel):
     question: str
     chat_history: List[Tuple[str, str]] = []
@@ -28,9 +44,7 @@ class QueryResponse(BaseModel):
     source_documents: list[dict]
     chat_history: List[Tuple[str, str]]
 
-# --- MODIFICATION FOR LAZY LOADING ---
-# We will create the chain inside the endpoint the first time it's called.
-# Initialize chain as None globally.
+#  MODIFICATION FOR LAZY LOADING
 chain = None
 
 @app.get("/", response_class=HTMLResponse)
@@ -39,9 +53,9 @@ async def read_root(request: Request):
 
 @app.post("/chat", response_model=QueryResponse)
 async def chat_with_bot(request: QueryRequest):
-    global chain  # Declare that we are modifying the global 'chain' variable
+    global chain  # Declare that modifying the global 'chain' variable
 
-    # --- LAZY LOADING LOGIC ---
+    # LAZY LOADING LOGIC 
     # If the chain hasn't been created yet, create it now.
     # This will only happen on the very first API call.
     if chain is None:
@@ -52,10 +66,8 @@ async def chat_with_bot(request: QueryRequest):
         except FileNotFoundError as e:
             raise HTTPException(status_code=503, detail=str(e))
         except Exception as e:
-            # Catch any other potential errors during initialization, like MemoryError
             raise HTTPException(status_code=500, detail=f"Failed to initialize RAG chain: {e}")
 
-    # --- The rest of the logic is the same ---
     chat_history_for_chain = []
     for human, ai in request.chat_history:
         chat_history_for_chain.append(HumanMessage(content=human))

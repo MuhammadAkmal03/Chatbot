@@ -7,7 +7,6 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_community.vectorstores import FAISS
 
-# Define constants for paths
 DATA_PATH = 'data/'
 DB_FAISS_PATH = 'vectorstore/db_faiss'
 
